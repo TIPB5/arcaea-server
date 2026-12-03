@@ -341,9 +341,12 @@ def user_dict(db: Session, user: User) -> dict:
     """Full ``user/me`` payload (protocol §1.2)."""
     owned = [int(c) for c in jload(user.owned_characters, [0, 1])]
     uncapped = {int(c) for c in jload(user.uncapped_characters, [])}
-    packs = [p.sku for p in db.query(Purchase)
-             .filter(Purchase.user_id == user.id,
-                     Purchase.kind.in_(("pack", "bundle"))).all()]
+    purchased = [p.sku for p in db.query(Purchase)
+                 .filter(Purchase.user_id == user.id,
+                         Purchase.kind.in_(("pack", "bundle"))).all()]
+    # 全曲包直接解锁：曲库目录里的包一律视为已拥有（保留购买记录兼容）
+    catalog = [str(p.get("id") or p.get("name") or "") for p in pack_catalog(db)]
+    packs = sorted({s for s in purchased if s} | {c for c in catalog if c})
     singles = [p.sku for p in db.query(Purchase)
                .filter(Purchase.user_id == user.id, Purchase.kind == "single").all()]
     return {
