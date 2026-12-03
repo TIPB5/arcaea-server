@@ -250,16 +250,26 @@ def recent_score_dicts(db: Session, user: User, limit: int = 3) -> list[dict]:
 
 
 def recompute_ptt(db: Session, user: User) -> float:
-    """Best-per-chart ratings -> 7.0+ PTT (protocol §3.2); stored on user.ptt."""
-    rows = (db.query(Score.song_id, Score.rating_class, Score.rating)
+    """Best-per-chart ratings -> PTT; stored on user.ptt.
+
+    legacy (default, ARCAEA_PTT_MODE=legacy): (best30 + recent10) / 40 where
+    recent10 = the account's last 10 plays by time.
+    modern (ARCAEA_PTT_MODE=modern): 7.0+ (best50 + best10) / 60.
+    """
+    rows = (db.query(Score.song_id, Score.rating_class, Score.rating, Score.played_at)
             .filter(Score.user_id == user.id).all())
     best: dict[tuple[str, int], float] = {}
-    for song_id, rating_class, rating in rows:
+    for song_id, rating_class, rating, _played in rows:
         key = (song_id, int(rating_class))
         r = float(rating or 0.0)
         if key not in best or r > best[key]:
             best[key] = r
-    value = ptt_mod.compute_ptt(list(best.values()))
+    if getattr(settings, "ptt_mode", "legacy") == "modern":
+        value = ptt_mod.compute_ptt(list(best.values()))
+    else:
+        recent_rows = sorted(rows, key=lambda t: dt_ms(t.played_at), reverse=True)[:10]
+        recent = [float(r or 0.0) for _s, _c, r, _p in recent_rows]
+        value = ptt_mod.compute_ptt_legacy(list(best.values()), recent)
     user.ptt = value
     db.add(user)
     db.commit()

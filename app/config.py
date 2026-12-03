@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     # auth
     token_ttl_seconds: int = 60 * 60 * 24 * 30
     admin_user: str = os.environ.get("ARCAEA_ADMIN", "admin")
+    # PTT formula: "legacy" = (best30 + recent10) / 40 (goal default);
+    #              "modern" = 7.0+ (best50 + best10) / 60
+    ptt_mode: str = os.environ.get("ARCAEA_PTT_MODE", "legacy")
     admin_password: str = os.environ.get("ARCAEA_ADMIN_PW", "arcaea-admin")
 
     # game
