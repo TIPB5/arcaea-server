@@ -153,3 +153,27 @@ async def upload_song(song_id: str = Form(...), file: UploadFile = File(...),
         while chunk := await file.read(1 << 20):
             f.write(chunk)
     return {"ok": True, "path": f"{safe}/{fname}"}
+
+
+@router.post("/api/baseline/upload")
+async def upload_baseline(name: str = Form(...), file: UploadFile = File(...),
+                          _: User = Depends(admin_user)):
+    """Upload a baseline catalogue file (songlist.json / packlist.json / unlocks.json / maps.json)
+    into data/baseline/. These provide chart constants for PTT and the served catalogue."""
+    safe = os.path.basename(name).replace("/", "_").replace("..", "_")
+    if not safe.endswith(".json"):
+        safe += ".json"
+    dst_dir = os.path.join(settings.data_dir, "baseline")
+    os.makedirs(dst_dir, exist_ok=True)
+    dst = os.path.join(dst_dir, safe)
+    with open(dst, "wb") as f:
+        while chunk := await file.read(1 << 20):
+            f.write(chunk)
+    import json as _json
+    try:
+        doc = _json.load(open(dst, encoding="utf-8"))
+        info = {k: (len(v) if isinstance(v, list) else type(v).__name__) for k, v in doc.items()} \
+            if isinstance(doc, dict) else {"type": type(doc).__name__}
+    except Exception as e:
+        info = {"parse_error": str(e)}
+    return {"ok": True, "file": safe, "info": info}
