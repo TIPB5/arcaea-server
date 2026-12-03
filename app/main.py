@@ -10,6 +10,25 @@ app = FastAPI(title="Arcaea Server", version="1.0.0")
 
 init_db()
 
+
+def _bootstrap_admin():
+    """Create the admin account from env config if it does not exist yet."""
+    from .db import SessionLocal
+    from .models import User
+    from .auth import hash_password, make_usercode
+    db = SessionLocal()
+    try:
+        if not db.query(User).filter(User.username == settings.admin_user).first():
+            db.add(User(username=settings.admin_user,
+                        password_hash=hash_password(settings.admin_password),
+                        name="Admin", usercode=make_usercode(db), is_admin=True))
+            db.commit()
+    finally:
+        db.close()
+
+
+_bootstrap_admin()
+
 # ----- game API (filled from protocol spec) -----
 from .api import auth as api_auth       # noqa: E402
 from .api import user as api_user       # noqa: E402
