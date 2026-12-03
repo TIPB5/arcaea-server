@@ -46,17 +46,45 @@ def _next_user_id(db: Session) -> int:
 
 
 @routed(router, "POST", "/auth/login")
-def login(
+async def login(
     request: Request,
     grant_type: str = Form(default=""),
+    username: str = Form(default=""),
+    password: str = Form(default=""),
     authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Login — flat response, no ``value`` wrapper (protocol §0.3)."""
-    name, password = _parse_basic(authorization)
-    user = db.query(User).filter(User.username == name).first()
+    """Login — flat response, no ``value`` wrapper (protocol §0.3).
+
+    Accepts credentials from Basic auth (official client), or form/JSON body
+    (compat fallback). Identifier may be username, email, display name or
+    usercode — mirroring the official "Email, ID or Username" field.
+    """
+    name = pw = ""
+    if authorization and authorization.lower().startswith("basic "):
+        name, pw = _parse_basic(authorization)
+    else:
+        ct = (request.headers.get("content-type") or "").lower()
+        try:
+            if "json" in ct:
+                body = await request.json()
+                name = str(body.get("username") or body.get("name") or "")
+                pw = str(body.get("password") or "")
+            else:
+                form = await request.form()
+                name = str(form.get("username") or form.get("name") or "")
+                pw = str(form.get("password") or "")
+        except Exception:
+            pass
+    if not name and not pw:
+        raise ApiError(104, "missing credentials")
+    from sqlalchemy import or_
+    user = db.query(User).filter(or_(User.username == name,
+                                    User.email == name,
+                                    User.name == name,
+                                    User.usercode == name)).first()
     from ..auth import verify_password
-    if user is None or not verify_password(password, user.password_hash):
+    if user is None or not verify_password(pw, user.password_hash):
         raise ApiError(104, "wrong username or password")
     token = create_token(db, user, request.headers.get("deviceid"))
     return {
