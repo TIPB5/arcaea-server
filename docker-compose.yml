@@ -1,0 +1,14 @@
+services:
+  arcaea-server:
+    build: .
+    image: arcaea-server:latest
+    container_name: arcaea-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      - ARCAEA_ADMIN=admin
+      - ARCAEA_ADMIN_PW=${ARCAEA_ADMIN_PW:-arcaea-admin}
+      - ARCAEA_BASE_URL=${ARCAEA_BASE_URL:-http://localhost:8080}

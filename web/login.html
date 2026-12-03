@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Arcaea 私服 · 登录</title>
+<style>
+  body { font-family: "Segoe UI", sans-serif; background:#0f1220; color:#e8e8f0; display:flex; align-items:center; justify-content:center; height:100vh; margin:0 }
+  .card { background:#1a1f35; padding:36px 42px; border-radius:14px; box-shadow:0 12px 40px rgba(0,0,0,.5); width:320px }
+  h1 { font-size:20px; margin:0 0 22px; text-align:center; color:#8fd0ff }
+  label { display:block; font-size:13px; margin:14px 0 6px; color:#aab3cc }
+  input { width:100%; box-sizing:border-box; padding:10px 12px; border-radius:8px; border:1px solid #303a5c; background:#12172b; color:#fff; font-size:14px }
+  button { width:100%; margin-top:22px; padding:11px; border:0; border-radius:8px; background:#2f7de1; color:#fff; font-size:15px; cursor:pointer }
+  button:hover { background:#3d8cf0 }
+  .err { color:#ff7b7b; font-size:13px; margin-top:12px; text-align:center }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Arcaea 私服管理</h1>
+  <form method="post" action="/admin/login">
+    <label>用户名</label>
+    <input name="username" autofocus required>
+    <label>密码</label>
+    <input name="password" type="password" required>
+    <button type="submit">登录</button>
+  </form>
+</div>
+</body>
+</html>

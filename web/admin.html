@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Arcaea 私服 · 管理后台</title>
+<style>
+  * { box-sizing:border-box }
+  body { font-family:"Segoe UI",sans-serif; background:#0f1220; color:#e8e8f0; margin:0 }
+  header { background:#161c33; padding:14px 26px; display:flex; justify-content:space-between; align-items:center }
+  header h1 { font-size:17px; margin:0; color:#8fd0ff }
+  nav { background:#161c33; padding:0 26px; display:flex; gap:6px; border-bottom:1px solid #263052 }
+  nav button { background:transparent; color:#9aa6c2; border:0; padding:12px 18px; cursor:pointer; font-size:14px; border-bottom:2px solid transparent }
+  nav button.active { color:#8fd0ff; border-bottom-color:#2f7de1 }
+  main { padding:24px 26px; max-width:1100px; margin:0 auto }
+  .cards { display:flex; gap:18px; flex-wrap:wrap }
+  .card { background:#1a1f35; border-radius:12px; padding:18px 22px; min-width:180px }
+  .card .num { font-size:30px; font-weight:700; color:#8fd0ff }
+  .card .lbl { font-size:13px; color:#9aa6c2 }
+  table { width:100%; border-collapse:collapse; margin-top:16px; background:#1a1f35; border-radius:12px; overflow:hidden }
+  th,td { padding:10px 14px; text-align:left; font-size:13px }
+  th { background:#222a48; color:#aab3cc; font-weight:600 }
+  tr+tr td { border-top:1px solid #262f4c }
+  input,select,textarea { background:#12172b; color:#fff; border:1px solid #303a5c; border-radius:8px; padding:9px 11px; font-size:13px; width:100% }
+  textarea { font-family:Consolas,monospace; min-height:150px }
+  .row { display:flex; gap:12px; margin:12px 0; flex-wrap:wrap }
+  .row>div { flex:1; min-width:180px }
+  button.act { background:#2f7de1; color:#fff; border:0; padding:10px 18px; border-radius:8px; cursor:pointer; font-size:13px }
+  button.del { background:#b84040 }
+  .tag { padding:2px 10px; border-radius:20px; font-size:12px }
+  .on { background:#1d4d2c; color:#7fe09a }
+  .off { background:#4d2a2a; color:#e08a8a }
+  .hidden { display:none }
+  .note { color:#8b96b3; font-size:12px; margin-top:8px }
+  a { color:#8fd0ff }
+</style>
+</head>
+<body>
+<header>
+  <h1>Arcaea 私服管理后台</h1>
+  <a href="/admin/login" style="font-size:13px">退出登录</a>
+</header>
+<nav id="tabs">
+  <button data-tab="overview" class="active">概览</button>
+  <button data-tab="users">用户</button>
+  <button data-tab="board">排行榜</button>
+  <button data-tab="content">曲库管理</button>
+</nav>
+<main>
+  <section id="tab-overview">
+    <div class="cards" id="overview-cards"></div>
+    <p class="note">数据每 30 秒自动刷新。服务器时间：<span id="clock"></span></p>
+  </section>
+
+  <section id="tab-users" class="hidden">
+    <div class="row">
+      <div><input id="user-q" placeholder="搜索用户名…"></div>
+      <div><button class="act" onclick="loadUsers()">搜索</button></div>
+    </div>
+    <div class="row">
+      <div><input id="new-user" placeholder="新用户名"></div>
+      <div><input id="new-pass" placeholder="密码"></div>
+      <div>
+        <select id="new-admin"><option value="false">普通用户</option><option value="true">管理员</option></select>
+      </div>
+      <div><button class="act" onclick="createUser()">创建用户</button></div>
+    </div>
+    <table id="users-table">
+      <thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>好友码</th><th>PTT</th><th>注册时间</th><th>操作</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section id="tab-board" class="hidden">
+    <table id="board-table">
+      <thead><tr><th>#</th><th>用户名</th><th>昵称</th><th>PTT</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section id="tab-content" class="hidden">
+    <p class="note">曲库实时更新：此处的 song/pack/unlock 条目会与客户端内置基线合并后通过 songs/songlist、songs/packlist、songs/unlocks 下发，客户端重启后生效。</p>
+    <div class="row">
+      <div>
+        <select id="c-kind">
+          <option value="song">song（曲目条目）</option>
+          <option value="pack">pack（曲包条目）</option>
+          <option value="unlock">unlock（解锁条件）</option>
+        </select>
+      </div>
+      <div><input id="c-id" placeholder="条目 ID（song_id / pack_id）"></div>
+    </div>
+    <textarea id="c-payload" placeholder='JSON 条目，如 {"id":"mysong","title_localized":{"en":"My Song"},...}'></textarea>
+    <div class="row"><div><button class="act" onclick="addContent()">保存条目</button></div></div>
+    <table id="content-table">
+      <thead><tr><th>ID</th><th>类型</th><th>条目</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <h3 style="margin-top:28px">上传歌曲资源文件</h3>
+    <div class="row">
+      <div><input id="s-songid" placeholder="song_id（如 mysong）"></div>
+      <div><input id="s-file" type="file"></div>
+      <div><button class="act" onclick="uploadSong()">上传到 /data/songs/&lt;song_id&gt;/</button></div>
+    </div>
+    <p class="note">支持 base.ogg / *.aff / *.jpg 等；文件名保留原名。客户端经 serve/download/me/song 获取下载清单。</p>
+  </section>
+</main>
+<script>
+const $ = (q) => document.querySelector(q);
+const api = async (url, opts) => {
+  const r = await fetch(url, opts);
+  if (r.status === 401) { location.href = "/admin/login"; return null; }
+  return r.json();
+};
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  document.querySelectorAll("main section").forEach(s => s.classList.add("hidden"));
+  $("#tab-" + b.dataset.tab).classList.remove("hidden");
+  if (b.dataset.tab === "users") loadUsers();
+  if (b.dataset.tab === "board") loadBoard();
+  if (b.dataset.tab === "content") loadContent();
+});
+
+async function loadOverview() {
+  const d = await api("/admin/api/overview");
+  if (!d) return;
+  $("#overview-cards").innerHTML = `
+    <div class="card"><div class="num">${d.users}</div><div class="lbl">注册用户</div></div>
+    <div class="card"><div class="num">${d.scores}</div><div class="lbl">成绩记录</div></div>
+    <div class="card"><div class="num">${d.content}</div><div class="lbl">曲库条目</div></div>`;
+  $("#clock").textContent = new Date().toLocaleString();
+}
+
+async function loadUsers() {
+  const q = $("#user-q").value.trim();
+  const d = await api("/admin/api/users" + (q ? "?q=" + encodeURIComponent(q) : ""));
+  if (!d) return;
+  const tb = $("#users-table tbody");
+  tb.innerHTML = d.map(u => `<tr><td>${u.id}</td><td>${u.username}</td><td>${u.name}</td><td>${u.usercode}</td>
+    <td>${u.ptt ?? 0}</td><td>${(u.created_at || "").slice(0, 19).replace("T", " ")}</td>
+    <td><button class="act del" onclick="delUser(${u.id})">删除</button></td></tr>`).join("");
+}
+
+async function createUser() {
+  const f = new FormData();
+  f.append("username", $("#new-user").value.trim());
+  f.append("password", $("#new-pass").value);
+  f.append("is_admin", $("#new-admin").value);
+  const r = await api("/admin/api/users", { method: "POST", body: f });
+  if (r && r.id) { $("#new-user").value = ""; $("#new-pass").value = ""; loadUsers(); }
+}
+
+async function delUser(id) {
+  if (!confirm("确认删除用户 " + id + "？")) return;
+  await api("/admin/api/users/" + id, { method: "DELETE" });
+  loadUsers();
+}
+
+async function loadBoard() {
+  const d = await api("/admin/api/leaderboard");
+  if (!d) return;
+  $("#board-table tbody").innerHTML = d.map(u =>
+    `<tr><td>${u.rank}</td><td>${u.username}</td><td>${u.name}</td><td>${u.ptt ?? 0}</td></tr>`).join("");
+}
+
+async function loadContent() {
+  const d = await api("/admin/api/content");
+  if (!d) return;
+  $("#content-table tbody").innerHTML = d.map(c => `<tr><td>${c.id}</td><td>${c.kind}</td><td>${c.entry_id}</td>
+    <td><span class="tag ${c.enabled ? "on" : "off"}">${c.enabled ? "启用" : "停用"}</span></td>
+    <td>${(c.updated_at || "").slice(0, 19).replace("T", " ")}</td>
+    <td><button class="act del" onclick="delContent(${c.id})">删除</button></td></tr>`).join("");
+}
+
+async function addContent() {
+  const f = new FormData();
+  f.append("kind", $("#c-kind").value);
+  f.append("entry_id", $("#c-id").value.trim());
+  f.append("payload", $("#c-payload").value);
+  const r = await api("/admin/api/content", { method: "POST", body: f });
+  if (r && r.ok) { $("#c-id").value = ""; $("#c-payload").value = ""; loadContent(); }
+  else alert("保存失败：" + (r ? r.detail || JSON.stringify(r) : "网络错误"));
+}
+
+async function delContent(id) {
+  if (!confirm("确认删除条目 " + id + "？")) return;
+  await api("/admin/api/content/" + id, { method: "DELETE" });
+  loadContent();
+}
+
+async function uploadSong() {
+  const sid = $("#s-songid").value.trim();
+  const file = $("#s-file").files[0];
+  if (!sid || !file) { alert("请填写 song_id 并选择文件"); return; }
+  const f = new FormData();
+  f.append("song_id", sid);
+  f.append("file", file);
+  const r = await api("/admin/api/songs/upload", { method: "POST", body: f });
+  if (r && r.ok) alert("已上传：" + r.path);
+  else alert("上传失败");
+}
+
+loadOverview();
+setInterval(loadOverview, 30000);
+</script>
+</body>
+</html>
